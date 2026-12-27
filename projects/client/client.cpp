@@ -78,11 +78,13 @@ int Client::run()
     view_.show_prompt(false);
     pthread_mutex_unlock(&output_mutex_);
 
+    // 把当前对象传给接收线程，主线程继续处理键盘输入
     int result = pthread_create(&receiver_thread_, NULL, receiver_entry, this);
     if (result != 0) {
         disconnect_and_exit(strerror(result));
     } else {
         input_loop();
+        // 先停止收发，唤醒等待读取的线程，再等待它退出
         stop();
         pthread_join(receiver_thread_, NULL);
     }
@@ -144,6 +146,7 @@ bool Client::connect_to_server(std::string& error)
         return false;
     }
 
+    // 同一主机名可能对应多个地址，依次尝试直到连接成功
     for (struct addrinfo* addr = addresses; addr; addr = addr->ai_next) {
         fd_ = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
         if (fd_ < 0) {
@@ -342,13 +345,24 @@ void Client::disconnect_and_exit(const std::string& message)
     pthread_mutex_unlock(&output_mutex_);
 }
 
-// pthread 入口通过参数取得当前客户端对象
+/*
+ * 负责人：干
+ * 功能：接收线程从参数中取回客户端对象，进入接收循环
+ * 参数：argument 指向创建线程时传入的 Client 对象
+ * 返回值：线程结束时返回 NULL
+ */
 void* Client::receiver_entry(void* argument)
 {
     static_cast<Client*>(argument)->receive_loop();
     return NULL;
 }
 
+/*
+ * 负责人：干
+ * 功能：在互斥锁保护下读取两个线程共享的运行状态
+ * 参数：无
+ * 返回值：客户端仍在运行时返回 true
+ */
 bool Client::is_running()
 {
     pthread_mutex_lock(&output_mutex_);
@@ -357,7 +371,13 @@ bool Client::is_running()
     return running;
 }
 
-// 返回 false 时结束输入循环，账号和聊天命令交给服务端解析
+/*
+ * 负责人：干
+ * 功能：检查一行输入，在本地处理 /help 和 /quit，其余命令交给服务端
+ * 参数：line 为输入内容，函数会移除末尾的回车符
+ *       too_long 表示读取时已丢弃超长部分
+ * 返回值：继续读取返回 true，结束输入循环返回 false
+ */
 bool Client::process_input(std::string& line, bool too_long)
 {
     if (!line.empty() && line[line.size() - 1] == '\r') {
@@ -376,6 +396,7 @@ bool Client::process_input(std::string& line, bool too_long)
     } else if (line == "/help") {
         view_.show_help();
     } else if (!line.empty()) {
+        // 发送可能阻塞，先释放锁，让接收线程仍能显示消息
         pthread_mutex_unlock(&output_mutex_);
         if (!send_user_line(line)) {
             return false;
