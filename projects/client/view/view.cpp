@@ -1,6 +1,7 @@
 #include "client/view/view.hpp"
 
 #include<iostream>
+#include <cstddef>
 using namespace std;
 
 namespace chatroom {
@@ -103,7 +104,7 @@ void ClientView::show_register_success()
  */
 void ClientView::show_chat(const Event& event)
 {
-    cout << "[公聊] :" << event.timestamp << event.from << "：" << event.text << endl;
+    cout << "[公聊] :" << event.timestamp << " " << event.from << "：" << event.text << endl;
 }
 
 /*
@@ -117,7 +118,7 @@ void ClientView::show_chat(const Event& event)
  */
 void ClientView::show_private(const Event& event)
 {
-    cout << "[私聊] :" << event.timestamp << event.from << " -> " << event.to << " :" << event.text << endl;
+    cout << "[私聊] :" << event.timestamp << " " << event.from << " -> " << event.to << " :" << event.text << endl;
 }
 
 /*
@@ -131,7 +132,7 @@ void ClientView::show_private(const Event& event)
  */
 void ClientView::show_system(const Event& event)
 {
-    cout << "[系统] :" << event.timestamp << event.text << endl;
+    cout << "[系统] :" << event.timestamp << " " << event.text << endl;
 }
 
 /*
@@ -147,7 +148,7 @@ void ClientView::show_users(const Event& event)
 {
     cout << "[在线用户] :" << event.users.size() << " 人" << endl;
 
-    for (int i = 0; i < event.users.size(); ++i)
+    for (std::size_t i = 0; i < event.users.size(); ++i)
         cout << " - " << event.users[i] << endl;
     
 }
